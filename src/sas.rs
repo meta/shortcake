@@ -72,12 +72,13 @@ impl core::fmt::Debug for Sas {
 ///
 /// The computation is:
 /// ```text
-/// hash = Hash("shortcake-sas-v1" || initiator_nonce || len(ct_bytes) || ct_bytes)
+/// hash = Hash("shortcake-sas-v1" || len(initiator_nonce) || initiator_nonce || len(ct_bytes) || ct_bytes)
 /// sas = responder_nonce XOR hash[0..SAS_MAX_LEN]
 /// ```
 ///
-/// The length prefix on `ct_bytes` ensures unambiguous parsing for
-/// variable-length ciphertext types.
+/// All fields are length-prefixed with I2OSP(len, 8) per RFC 8017, matching
+/// the encoding used for commitments and the session key. The length prefix
+/// on the variable-length ciphertext ensures unambiguous parsing.
 pub fn compute_sas<H: Digest>(
     responder_nonce: &Nonce,
     initiator_nonce: &Nonce,
@@ -94,7 +95,8 @@ pub fn compute_sas<H: Digest>(
 
 /// Derive a session key from the full protocol transcript.
 ///
-/// Inputs are ordered by protocol message flow:
+/// Inputs are ordered by protocol message flow, each length-prefixed with
+/// I2OSP(len, 8) per RFC 8017 as in the other protocol hashes:
 /// `Hash(domain_sep || ek || ct || responder_nonce || initiator_nonce || kem_ss)`
 pub fn derive_session_key<H: Digest>(
     ek_bytes: &[u8],
