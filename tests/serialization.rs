@@ -203,4 +203,31 @@ mod serde_tests {
             "Shared secrets must match after responder serde round-trip"
         );
     }
+
+    #[test]
+    fn test_responder_rejects_none_shared_secret() {
+        let mut rng = test_rng();
+
+        // Move 1: Initiator starts
+        let (_initiator, msg1) = Initiator::<XWingSha3>::start(&mut rng);
+
+        // Move 2: Responder processes msg1
+        let (responder, _msg2) = Responder::<XWingSha3>::start(&mut rng, msg1).unwrap();
+
+        // Serialize a valid responder, then re-encode it with `shared_secret: None`.
+        // `shared_secret` is the last serialized field: postcard encodes
+        // `Some(ss)` as a 0x01 tag byte followed by the 32 raw shared-secret
+        // bytes, so the tag sits 33 bytes from the end of the encoding.
+        let bytes = postcard::to_allocvec(&responder).unwrap();
+        let mut none_bytes = bytes[..bytes.len() - 33].to_vec();
+        none_bytes.push(0x00);
+
+        // A responder state with a missing shared secret must be rejected during
+        // deserialization (it would otherwise panic later in `finish`).
+        let result: Result<Responder<XWingSha3>, _> = postcard::from_bytes(&none_bytes);
+        assert!(
+            result.is_err(),
+            "Responder with missing shared_secret must be rejected"
+        );
+    }
 }
